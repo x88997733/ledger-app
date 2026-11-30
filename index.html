@@ -443,6 +443,7 @@ const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;retu
 const wk=d=>'日一二三四五六'[new Date(d+'T00:00:00').getDay()];
 const mLabel=m=>m.slice(0,4)+' 年 '+(+m.slice(5))+' 月';
 const recs=m=>S.months[m]||[];
+const BM=()=>S.bm||S.month;
 const allRecs=()=>Object.values(S.months).flat();
 function toast(t){const el=document.createElement('div');el.className='toast';el.setAttribute('role','status');el.textContent=t;$('#toastHost').appendChild(el);setTimeout(()=>el.remove(),2600)}
 const IC={plan:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',list:'<path d="M4 6h16M4 12h16M4 18h10"/>',cal:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -653,18 +654,18 @@ function vAcct(){
   const chart=S.hide?'':`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="近十二個月收支長條與淨資產折線圖">${bars}<polyline points="${pts}" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke:var(--net)"/></svg><div class="legend"><span><i style="background:var(--exp)"></i>支出</span><span><i style="background:var(--inc)"></i>收入</span><span><i style="background:var(--net)"></i>總額</span></div>`;
   const groups=groupList().map(n=>[n,accs.filter(a=>grpOf(a)===n&&!a.h)]).concat([['不再使用',accs.filter(a=>a.h)]]).filter(g=>g[0]!=='不再使用'||g[1].length);
   const gH=groups.map(([n,as])=>{const sum=as.reduce((s,a)=>s+bs(a),0),shut=S.shut[n],hid=n==='不再使用';
-    return `<div style="display:flex;align-items:center"><button class="ghead ${shut?'shut':''}" style="flex:1" data-act="gshut" data-g="${esc(n)}" aria-expanded="${!shut}"><span>${esc(n)} (${as.length})</span><span class="num${hide}">${sum<0?'−':'+'}$${fmt(Math.abs(sum))}</span></button>${hid?'':`<button class="ibtn" style="width:34px;height:34px" data-act="acc" data-n="" data-g="${esc(n)}" aria-label="在${esc(n)}新增">${icon('plus')}</button>`}</div>${shut?'':(as.length?as.map(a=>S.sortAcc?`<div class="acrow"><b style="flex:1;font-weight:400;min-width:0">${esc(a.n)}</b><button class="btn s" style="flex:none" data-act="amv2" data-n="${esc(a.n)}" data-d="-1" aria-label="上移">↑</button><button class="btn s" style="flex:none" data-act="amv2" data-n="${esc(a.n)}" data-d="1" aria-label="下移">↓</button></div>`:(()=>{const main=`<button class="acrow" data-act="acc" data-n="${esc(a.n)}"><span class="aic">${icon(a.k==='stock'?'stats':'acct')}</span><b style="flex:1;font-weight:400;min-width:0">${esc(a.n)}</b><span class="amt${hide} ${bs(a)<0?'exp':'inc'}" style="font-size:18px">${bs(a)<0?'−':''}$${fmt(Math.abs(bs(a)))}</span></button>`;if(a.k!=='card'||a.h)return main;const bl=(S.settings.bills[S.month]||{})[a.n]||{},has=bl.amt!==undefined&&bl.amt!==null&&bl.amt!=='',D=has?reconData(a.n,S.month):null,diff=has?(+bl.amt)-D.chkSum:null,pd=has?billPaid(a.n,S.month):0,rm=has?(+bl.amt)-pd:0;
+    return `<div style="display:flex;align-items:center"><button class="ghead ${shut?'shut':''}" style="flex:1" data-act="gshut" data-g="${esc(n)}" aria-expanded="${!shut}"><span>${esc(n)} (${as.length})</span><span class="num${hide}">${sum<0?'−':'+'}$${fmt(Math.abs(sum))}</span></button>${hid?'':`<button class="ibtn" style="width:34px;height:34px" data-act="acc" data-n="" data-g="${esc(n)}" aria-label="在${esc(n)}新增">${icon('plus')}</button>`}</div>${shut?'':(as.length?as.map(a=>S.sortAcc?`<div class="acrow"><b style="flex:1;font-weight:400;min-width:0">${esc(a.n)}</b><button class="btn s" style="flex:none" data-act="amv2" data-n="${esc(a.n)}" data-d="-1" aria-label="上移">↑</button><button class="btn s" style="flex:none" data-act="amv2" data-n="${esc(a.n)}" data-d="1" aria-label="下移">↓</button></div>`:(()=>{const main=`<button class="acrow" data-act="acc" data-n="${esc(a.n)}"><span class="aic">${icon(a.k==='stock'?'stats':'acct')}</span><b style="flex:1;font-weight:400;min-width:0">${esc(a.n)}</b><span class="amt${hide} ${bs(a)<0?'exp':'inc'}" style="font-size:18px">${bs(a)<0?'−':''}$${fmt(Math.abs(bs(a)))}</span></button>`;if(a.k!=='card'||a.h)return main;const bl=(S.settings.bills[BM()]||{})[a.n]||{},has=bl.amt!==undefined&&bl.amt!==null&&bl.amt!=='',D=has?reconData(a.n,BM()):null,diff=has?(+bl.amt)-D.chkSum:null,pd=has?billPaid(a.n,BM()):0,rm=has?(+bl.amt)-pd:0;
       const st1=!has?'<span class="muted">還沒填帳單</span>':diff===0?'<span class="inc">核對吻合 ✓</span>':diff>0?`<span class="exp">少記 $${fmt(diff)}</span>`:`<span style="color:var(--warn)">多記 $${fmt(-diff)}</span>`;
       const st2=has?(bl.paid&&!pd?'已標記繳清':rm<=0?'<span class="inc">已繳清 ✓</span>':'待繳 $'+fmt(rm)):'';
-      return `<div>${main}<div class="lr sm" style="padding:0 4px 10px 62px;gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:0">本期已刷 $${fmt(cardOpen(a).sp)}　<button class="btn s" style="padding:2px 9px;min-height:0" data-act="mon" data-n="-1" aria-label="上個月帳單">‹</button> ${+S.month.slice(5)}月帳單 <button class="btn s" style="padding:2px 9px;min-height:0" data-act="mon" data-n="1" aria-label="下個月帳單">›</button> ${has?'$'+fmt(+bl.amt)+'　':''}${st1}${st2?'　'+st2:''}</span><button class="btn s" style="flex:none" data-act="rcon" data-n="${esc(a.n)}">核對</button><button class="btn s" style="flex:none" data-act="rcpay" data-n="${esc(a.n)}">繳費</button></div></div>`})()).join(''):`<div class="sm muted" style="padding:6px 4px 10px">還沒有項目，按右邊「＋」新增${n==='銀行'?'銀行':n==='信用卡'?'信用卡':n==='股票'?'股票':''}</div>`)}`}).join('');
+      return `<div>${main}<div class="lr sm" style="padding:0 4px 10px 62px;gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:0">本期已刷 $${fmt(cardOpen(a).sp)}　<button class="btn s" style="padding:2px 9px;min-height:0" data-act="bmon" data-n="-1" aria-label="上個月帳單">‹</button> ${+S.month.slice(5)}月帳單 <button class="btn s" style="padding:2px 9px;min-height:0" data-act="bmon" data-n="1" aria-label="下個月帳單">›</button> ${has?'$'+fmt(+bl.amt)+'　':''}${st1}${st2?'　'+st2:''}</span><button class="btn s" style="flex:none" data-act="rcon" data-n="${esc(a.n)}">核對</button><button class="btn s" style="flex:none" data-act="rcpay" data-n="${esc(a.n)}">繳費</button></div></div>`})()).join(''):`<div class="sm muted" style="padding:6px 4px 10px">還沒有項目，按右邊「＋」新增${n==='銀行'?'銀行':n==='信用卡'?'信用卡':n==='股票'?'股票':''}</div>`)}`}).join('');
   const cards=accs.filter(a=>a.k==='card'&&!a.h),bills=(st.bills[S.month]||{});
-  const unpaid=cards.reduce((s,a)=>{const b=bills[a.n]||{};return s+(b.paid?0:Math.max(0,(+b.amt||0)-billPaid(a.n,S.month)))},0);
+  const unpaid=cards.reduce((s,a)=>{const b=bills[a.n]||{};return s+(b.paid?0:Math.max(0,(+b.amt||0)-billPaid(a.n,BM())))},0);
   const cardH=cards.length?`<div class="card"><h2>${mLabel(S.month)}　信用卡帳單核對</h2>
     ${cards.map(a=>{const b=bills[a.n]||{},[ps,pe]=cardPeriod(S.month,a.cd,a.lag!==0),sp=reconData(a.n,S.month).chkSum,has=b.amt!==undefined&&b.amt!==null&&b.amt!=='',diff=has?(+b.amt)-sp:null;
       const stt=!has?'<span class="muted">還沒填帳單</span>':diff===0?'<span class="inc">吻合 ✓</span>':diff>0?`<span class="exp">少記 $${fmt(diff)}</span>`:`<span class="warn" style="color:var(--warn)">多記 $${fmt(-diff)}</span>`;
       return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="lr"><b style="font-weight:500">${esc(a.n)}</b><span class="sm" style="flex:none">${stt}</span></div>
       <div class="sm muted">帳單期間 ${ps.slice(5).replace('-','/')}～${pe.slice(5).replace('-','/')}　已記 <span class="num">$${fmt(sp)}</span></div>
-      ${has?(()=>{const pd=billPaid(a.n,S.month),rm=(+b.amt)-pd;return `<div class="sm ${rm<=0||b.paid?'inc':'muted'}" style="margin-top:4px">${b.paid&&!pd?'已標記繳清':rm<=0?'已繳清 ✓　$'+fmt(pd):(pd?'已繳 $'+fmt(pd)+'，':'')+'還剩 $'+fmt(rm)+' 未繳'}</div>`})():''}<div class="lr" style="margin-top:8px;gap:8px"><input type="text" inputmode="numeric" data-bill="${esc(a.n)}" value="${has?esc(b.amt):''}" placeholder="帳單金額" aria-label="${esc(a.n)} 帳單金額"><button class="btn s" style="flex:none" data-act="rcpay" data-n="${esc(a.n)}">繳費</button><button class="btn s" style="flex:none" data-act="rcon" data-n="${esc(a.n)}">核對明細</button></div></div>`}).join('')}
+      ${has?(()=>{const pd=billPaid(a.n,BM()),rm=(+b.amt)-pd;return `<div class="sm ${rm<=0||b.paid?'inc':'muted'}" style="margin-top:4px">${b.paid&&!pd?'已標記繳清':rm<=0?'已繳清 ✓　$'+fmt(pd):(pd?'已繳 $'+fmt(pd)+'，':'')+'還剩 $'+fmt(rm)+' 未繳'}</div>`})():''}<div class="lr" style="margin-top:8px;gap:8px"><input type="text" inputmode="numeric" data-bill="${esc(a.n)}" value="${has?esc(b.amt):''}" placeholder="帳單金額" aria-label="${esc(a.n)} 帳單金額"><button class="btn s" style="flex:none" data-act="rcpay" data-n="${esc(a.n)}">繳費</button><button class="btn s" style="flex:none" data-act="rcon" data-n="${esc(a.n)}">核對明細</button></div></div>`}).join('')}
     <div class="lr" style="margin-top:10px"><span class="muted sm">尚未繳款合計</span><span class="num exp">${fmt(unpaid)}</span></div></div>`
     :`<div class="card muted sm">在帳戶裡把信用卡的類型設成「信用卡」，這裡就會出現每月帳單核對。</div>`;
   return `<div style="display:flex;justify-content:space-between;align-items:center"><button class="ibtn" data-act="hide" aria-label="${S.hide?'顯示金額':'隱藏金額'}" aria-pressed="${S.hide}">${icon('eye')}</button><b style="font-family:var(--serif);letter-spacing:.06em">帳戶總覽</b><button class="ibtn" data-act="acc" data-n="" aria-label="新增帳戶">${icon('plus')}</button></div>
@@ -889,7 +890,7 @@ function cardOpen(a){
   const t=nowDate(),m0=monthOf(t),dd=+t.slice(8);let m=m0;
   if(a.cd&&dd>a.cd)m=monthAdd(m0,1);
   const [ps,pe]=cardPeriod(m,a.cd,false);
-  let sp=0;for(const x of [monthOf(ps),monthOf(pe)])for(const r of recs(x))if(r.ac===a.n&&(r.t==='e'||r.t==='i')&&r.d>=ps&&r.d<=pe)sp-=r.a;
+  let sp=0;for(const x of [...new Set([monthOf(ps),monthOf(pe)])])for(const r of recs(x))if(r.ac===a.n&&(r.t==='e'||r.t==='i'||r.t==='xo')&&r.d>=ps&&r.d<=pe)sp-=r.a;
   return{ps,pe,sp};
 }
 function openCardDetail(){
@@ -898,7 +899,7 @@ function openCardDetail(){
   for(const a of cards){
     const bl=[];for(const m of Object.keys(st.bills).sort()){const b=(st.bills[m]||{})[a.n];if(b&&+b.amt>0&&!b.paid){const pd=billPaid(a.n,m),rm=+b.amt-pd;if(rm>0)bl.push({m,amt:+b.amt,pd,rm})}}
     if(bl.length)billedH+=`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b style="font-weight:500">${esc(a.n)}</b>${bl.map(x=>`<div class="lr sm" style="padding:4px 0;gap:8px"><span style="flex:1;min-width:0">${+x.m.slice(5)}月帳單 $${fmt(x.amt)}${x.pd?'，已繳 $'+fmt(x.pd):''}</span><span class="num exp">$${fmt(x.rm)}</span><button class="btn s" style="flex:none" data-act="cdpay" data-n="${esc(a.n)}" data-m="${x.m}">繳費</button><button class="btn s" style="flex:none" data-act="cdpaid" data-n="${esc(a.n)}" data-m="${x.m}">已繳過</button></div>`).join('')}</div>`;
-    const o=cardOpen(a),rs=[];for(const x of [monthOf(o.ps),monthOf(o.pe)])for(const r of recs(x))if(r.ac===a.n&&(r.t==='e'||r.t==='i')&&r.d>=o.ps&&r.d<=o.pe)rs.push(r);
+    const o=cardOpen(a),rs=[];for(const x of [...new Set([monthOf(o.ps),monthOf(o.pe)])])for(const r of recs(x))if(r.ac===a.n&&(r.t==='e'||r.t==='i'||r.t==='xo')&&r.d>=o.ps&&r.d<=o.pe)rs.push(r);
     rs.sort((x,y)=>y.d.localeCompare(x.d));
     if(rs.length)openH+=`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="lr"><b style="font-weight:500">${esc(a.n)}</b><b class="num exp${hide}">$${fmt(o.sp)}</b></div><div class="sm muted">期間 ${o.ps.slice(5).replace('-','/')}～${o.pe.slice(5).replace('-','/')}</div>${rs.map(r=>`<div class="lr sm" style="padding:3px 0;gap:8px"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${r.d.slice(5).replace('-','/')} ${esc(r.c)}${r.s?'·'+esc(r.s):''}${r.n?' '+esc(r.n):''}${r.d>td?' <span class="tag">預記</span>':''}</span><span class="num ${r.t==='i'?'inc':''}${hide}">${r.t==='i'?'−':''}$${fmt(Math.abs(r.a))}</span></div>`).join('')}</div>`;
   }
@@ -917,7 +918,7 @@ function cardBurden(){
 const billPaid=(card,m)=>allRecs().filter(r=>r.t==='xi'&&r.ac===card&&r.bill===m).reduce((s,r)=>s+r.a,0);
 function cardRecs(card,m,cd){
   const ac=S.settings.accounts.find(x=>x.n===card),[ps,pe]=cardPeriod(m,cd,!(ac&&ac.lag===0)),out=[];
-  for(let x=monthOf(ps);x<=monthOf(pe);x=monthAdd(x,1))for(const r of recs(x))if(r.ac===card&&(r.t==='e'||r.t==='i')&&r.d>=ps&&r.d<=pe)out.push(r);
+  for(let x=monthOf(ps);x<=monthOf(pe);x=monthAdd(x,1))for(const r of recs(x))if(r.ac===card&&(r.t==='e'||r.t==='i'||r.t==='xo')&&r.d>=ps&&r.d<=pe)out.push(r);
   return out;
 }
 const cardSpend=(card,m,cd)=>cardRecs(card,m,cd).reduce((s,r)=>s-r.a,0);
@@ -956,7 +957,7 @@ function reconcile(items,rsAll,rsPeriod){
 function cardAllRecs(card){const o=[];for(const m in S.months)for(const r of S.months[m])if(r.ac===card&&r.t==='e')o.push(r);return o}
 function reconData(card,m){
   const st=S.settings,a=st.accounts.find(x=>x.n===card),bm=(st.bills[m]||{})[card]||{},[ps,pe]=cardPeriod(m,a.cd,a.lag!==0),rsP=cardRecs(card,m,a.cd);
-  const wide=n=>{const f=new Date(ps),g=new Date(pe);f.setDate(f.getDate()-n);g.setDate(g.getDate()+n);const iso=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());return[iso(f),iso(g)]},[w0,w1]=wide(20),rsX=allRecs().filter(r=>r.ac===card&&(r.t==='e'||r.t==='i')&&r.d>=w0&&r.d<=w1&&!(r.d>=ps&&r.d<=pe)).sort((x,y)=>x.d.localeCompare(y.d));
+  const wide=n=>{const f=new Date(ps),g=new Date(pe);f.setDate(f.getDate()-n);g.setDate(g.getDate()+n);const iso=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());return[iso(f),iso(g)]},[w0,w1]=wide(20),rsX=allRecs().filter(r=>r.ac===card&&(r.t==='e'||r.t==='i'||r.t==='xo')&&r.d>=w0&&r.d<=w1&&!(r.d>=ps&&r.d<=pe)).sort((x,y)=>x.d.localeCompare(y.d));
   const items=bm.raw?parseBillText(bm.raw,[ps,pe],bm.flip):(bm.items||[]),ch=items.filter(x=>!x.credit),cr=items.filter(x=>x.credit);
   const chS=ch.reduce((s,x)=>s+x.a,0),crS=cr.reduce((s,x)=>s+x.a,0);
   return{a,bm,ps,pe,rsP,rsX,items,ch,cr,chS,crS,net:chS-crS,rec:rsP.reduce((s,r)=>s-r.a,0),chkSum:[...rsP.filter(r=>!(bm.off||[]).includes(r.id)),...rsX.filter(r=>(bm.inc||[]).includes(r.id))].reduce((s,r)=>s-r.a,0),R:items.length?reconcile(items,cardAllRecs(card),rsP):null};
@@ -964,7 +965,7 @@ function reconData(card,m){
 let RC=null;
 function openRecon(card){RC={card};drawRecon()}
 function drawRecon(){
-  const m=S.month,D=reconData(RC.card,m),{a,bm,ps,pe,rsP,rsX,items,ch,cr,chS,crS,net,R}=D;
+  const m=BM(),D=reconData(RC.card,m),{a,bm,ps,pe,rsP,rsX,items,ch,cr,chS,crS,net,R}=D;
   const off=bm.off||[],has=bm.amt!==undefined&&bm.amt!==null&&bm.amt!=='',bill=has?+bm.amt:null;
   const inc=bm.inc||[],sel=[...rsP.filter(r=>!off.includes(r.id)),...rsX.filter(r=>inc.includes(r.id))],selSum=sel.reduce((s,r)=>s-r.a,0),diff=bill===null?null:bill-selSum;
   const sorted=[...rsP].sort((x,y)=>x.d.localeCompare(y.d)||0);
@@ -1000,7 +1001,7 @@ function drawRecon(){
   </div></details>`);
 }
 function rcSave(){
-  const st=S.settings,a=st.accounts.find(x=>x.n===RC.card),m=S.month;
+  const st=S.settings,a=st.accounts.find(x=>x.n===RC.card),m=BM();
   const cd=parseInt($('#rc-cd').value);a.cd=cd>0&&cd<=31?cd:undefined;a.lag=$('#rc-lag')&&$('#rc-lag').checked?1:0;
   const bills=st.bills[m]||(st.bills[m]={}),b=bills[RC.card]||(bills[RC.card]={});
   const v=$('#rc-amt').value.replace(/,/g,'').trim();b.amt=v===''?null:+v;
@@ -1424,6 +1425,7 @@ const ACTS={
   gdepsave:()=>{const g=S.settings.goals.find(x=>x.id===GF.id),v=parseFloat(($('#g-dep').value||'').replace(/,/g,'').replace(/[－−–]/g,'-'));if(!isFinite(v)||v===0){toast('請輸入金額');return}g.cur=(+g.cur||0)+v;commitSettings();closeSheet();render();toast('已記錄')},
   calmode:t=>{S.calMode=t.dataset.v;render()},
   goto:t=>{S.view=t.dataset.v;if(S.view==='list'){S.view='cal';S.calMode='list'}else if(S.view==='cal'&&!S.calMode)S.calMode='cal';if(S.view==='stock'&&S.ready&&(!S.lastSync||Date.now()-S.lastSync>18e5))setTimeout(()=>syncPrices(false),50);try{history.replaceState(null,'','#'+S.view)}catch(e){}render();scrollTo(0,0)},
+  bmon:t=>{S.bm=monthAdd(BM(),+t.dataset.n);render()},
   mon:t=>{S.month=monthAdd(S.month,+t.dataset.n);S.day=null;render()},
   add:()=>openAdd(),
   dd:t=>{DD={k:t.dataset.k,kind:t.dataset.kind};drawDD()},
@@ -1460,22 +1462,22 @@ const ACTS={
   afixpm:t=>{const p=t.dataset.p,sel=[...document.querySelectorAll('[data-apm]')].find(x=>x.dataset.apm===p);if(!sel||!sel.value){toast('請先選帳戶');return}(S.settings.projectMap=S.settings.projectMap||{})[p]=sel.value;commitSettings();render();openAssist();toast('已套用');},
   adedup:t=>{const ids=t.dataset.ids.split(',');const touched=new Set();for(const m in S.months){const n=S.months[m].length;S.months[m]=S.months[m].filter(r=>!ids.includes(r.id));if(S.months[m].length!==n)touched.add(m)}touched.forEach(commitMonth);render();openAssist();toast('已刪除');},
   rcon:t=>openRecon(t.dataset.n),
-  rcall:()=>{const bb=(S.settings.bills[S.month]||{})[RC.card]||{};(RC.undo=RC.undo||[]).push(JSON.stringify({off:bb.off||[],inc:bb.inc||[]}));const b=((S.settings.bills[S.month]||(S.settings.bills[S.month]={}))[RC.card]||(S.settings.bills[S.month][RC.card]={}));b.off=[];commitSettings();const y=$('.sheet').scrollTop;drawRecon();$('.sheet').scrollTop=y},
-  rcnone:t=>{if(!t.dataset.sure){t.dataset.sure='1';t.textContent='再按一次確認取消全部';return}const bb=(S.settings.bills[S.month]||{})[RC.card]||{};(RC.undo=RC.undo||[]).push(JSON.stringify({off:bb.off||[],inc:bb.inc||[]}));const b=((S.settings.bills[S.month]||(S.settings.bills[S.month]={}))[RC.card]||(S.settings.bills[S.month][RC.card]={}));b.off=reconData(RC.card,S.month).rsP.map(r=>r.id);b.inc=[];commitSettings();const y=$('.sheet').scrollTop;drawRecon();$('.sheet').scrollTop=y},
-  rcpay:t=>{if(!S.ready)return;const st=S.settings,card=t.dataset.n,b=(st.bills[S.month]||{})[card]||{},rm=Math.max(0,(+b.amt||0)-billPaid(card,S.month)),
+  rcall:()=>{const bb=(S.settings.bills[BM()]||{})[RC.card]||{};(RC.undo=RC.undo||[]).push(JSON.stringify({off:bb.off||[],inc:bb.inc||[]}));const b=((S.settings.bills[BM()]||(S.settings.bills[BM()]={}))[RC.card]||(S.settings.bills[BM()][RC.card]={}));b.off=[];commitSettings();const y=$('.sheet').scrollTop;drawRecon();$('.sheet').scrollTop=y},
+  rcnone:t=>{if(!t.dataset.sure){t.dataset.sure='1';t.textContent='再按一次確認取消全部';return}const bb=(S.settings.bills[BM()]||{})[RC.card]||{};(RC.undo=RC.undo||[]).push(JSON.stringify({off:bb.off||[],inc:bb.inc||[]}));const b=((S.settings.bills[BM()]||(S.settings.bills[BM()]={}))[RC.card]||(S.settings.bills[BM()][RC.card]={}));b.off=reconData(RC.card,BM()).rsP.map(r=>r.id);b.inc=[];commitSettings();const y=$('.sheet').scrollTop;drawRecon();$('.sheet').scrollTop=y},
+  rcpay:t=>{if(!S.ready)return;const st=S.settings,card=t.dataset.n,b=(st.bills[BM()]||{})[card]||{},rm=Math.max(0,(+b.amt||0)-billPaid(card,BM())),
     from=st.payFrom&&accNames().includes(st.payFrom)?st.payFrom:(st.accounts.find(x=>x.k==='bank'&&!x.h)||st.accounts.find(x=>x.k!=='card'&&!x.h)||{}).n;
-    RC=null;F={mode:'add',t:'x',id:'',a:rm?String(rm):'',ac:from,to:card,d:nowDate(),tm:'',n:card+' '+(+S.month.slice(5))+'月帳單繳費',p:'',bill:S.month};drawAdd()},
+    RC=null;F={mode:'add',t:'x',id:'',a:rm?String(rm):'',ac:from,to:card,d:nowDate(),tm:'',n:card+' '+(+BM().slice(5))+'月帳單繳費',p:'',bill:BM()};drawAdd()},
   cdetail:()=>openCardDetail(),
   cdpaid:t=>{const b=((S.settings.bills[t.dataset.m]||(S.settings.bills[t.dataset.m]={}))[t.dataset.n]||(S.settings.bills[t.dataset.m][t.dataset.n]={}));b.paid=true;commitSettings();render();openCardDetail()},
-  cdpay:t=>{const m=S.month;S.month=t.dataset.m;ACTS.rcpay({dataset:{n:t.dataset.n}});S.month=m},
-  rcundo:()=>{const u=RC.undo&&RC.undo.pop();if(!u)return;const v=JSON.parse(u),b=((S.settings.bills[S.month]||(S.settings.bills[S.month]={}))[RC.card]||(S.settings.bills[S.month][RC.card]={}));b.off=v.off;b.inc=v.inc;commitSettings();const y=$('.sheet').scrollTop;drawRecon();$('.sheet').scrollTop=y;toast('已復原上一步')},
+  cdpay:t=>{const m=S.bm;S.bm=t.dataset.m;ACTS.rcpay({dataset:{n:t.dataset.n}});S.bm=m},
+  rcundo:()=>{const u=RC.undo&&RC.undo.pop();if(!u)return;const v=JSON.parse(u),b=((S.settings.bills[BM()]||(S.settings.bills[BM()]={}))[RC.card]||(S.settings.bills[BM()][RC.card]={}));b.off=v.off;b.inc=v.inc;commitSettings();const y=$('.sheet').scrollTop;drawRecon();$('.sheet').scrollTop=y;toast('已復原上一步')},
   rcdone:()=>{closeSheet();RC=null;render();toast('核對完成 ✓')},
-  rcchk:t=>{const bb=(S.settings.bills[S.month]||{})[RC.card]||{};(RC.undo=RC.undo||[]).push(JSON.stringify({off:bb.off||[],inc:bb.inc||[]}));const st=S.settings,bills=st.bills[S.month]||(st.bills[S.month]={}),b=bills[RC.card]||(bills[RC.card]={}),off=t.dataset.x?(b.inc||(b.inc=[])):(b.off||(b.off=[])),id=t.dataset.id,i=off.indexOf(id);if(i>=0)off.splice(i,1);else off.push(id);commitSettings();const y=$('.sheet').scrollTop;drawRecon();$('.sheet').scrollTop=y},
+  rcchk:t=>{const bb=(S.settings.bills[BM()]||{})[RC.card]||{};(RC.undo=RC.undo||[]).push(JSON.stringify({off:bb.off||[],inc:bb.inc||[]}));const st=S.settings,bills=st.bills[BM()]||(st.bills[BM()]={}),b=bills[RC.card]||(bills[RC.card]={}),off=t.dataset.x?(b.inc||(b.inc=[])):(b.off||(b.off=[])),id=t.dataset.id,i=off.indexOf(id);if(i>=0)off.splice(i,1);else off.push(id);commitSettings();const y=$('.sheet').scrollTop;drawRecon();$('.sheet').scrollTop=y},
   rcedit:t=>{RC.back=true;ACTS.edit({dataset:{id:t.dataset.id}})},
-  rcnew:()=>{RC.back=true;closeSheet();const _a=S.settings.accounts.find(x=>x.n===RC.card),pe=cardPeriod(S.month,_a.cd,_a.lag!==0)[1],d=pe<nowDate()?pe:nowDate();F={mode:'add',t:'e',id:'',a:'',c:'',s:'',ac:RC.card,to:activeNames()[1]||RC.card,d,tm:'',n:'',p:''};drawAdd()},
-  rcfill:()=>{const D=reconData(RC.card,S.month),diff=(+D.bm.amt)-D.chkSum;if(!(diff>0))return;RC.back=true;closeSheet();const d=D.pe<nowDate()?D.pe:nowDate();F={mode:'add',t:'e',id:'',a:String(diff),c:'',s:'',ac:RC.card,to:activeNames()[1]||RC.card,d,tm:'',n:'帳單差額補記',p:''};drawAdd()},
+  rcnew:()=>{RC.back=true;closeSheet();const _a=S.settings.accounts.find(x=>x.n===RC.card),pe=cardPeriod(BM(),_a.cd,_a.lag!==0)[1],d=pe<nowDate()?pe:nowDate();F={mode:'add',t:'e',id:'',a:'',c:'',s:'',ac:RC.card,to:activeNames()[1]||RC.card,d,tm:'',n:'',p:''};drawAdd()},
+  rcfill:()=>{const D=reconData(RC.card,BM()),diff=(+D.bm.amt)-D.chkSum;if(!(diff>0))return;RC.back=true;closeSheet();const d=D.pe<nowDate()?D.pe:nowDate();F={mode:'add',t:'e',id:'',a:String(diff),c:'',s:'',ac:RC.card,to:activeNames()[1]||RC.card,d,tm:'',n:'帳單差額補記',p:''};drawAdd()},
   rcrun:()=>rcSave(),
-  rcadd:t=>{const D=reconData(RC.card,S.month),it=D.R&&D.R.missing[+t.dataset.i];if(!it)return;
+  rcadd:t=>{const D=reconData(RC.card,BM()),it=D.R&&D.R.missing[+t.dataset.i];if(!it)return;
     closeSheet();F={mode:'add',t:'e',id:'',a:String(it.a),c:'',s:'',ac:RC.card,to:activeNames()[1]||RC.card,d:it.d,tm:'',n:it.n,p:''};drawAdd()},
   loanform:t=>openLoanForm(t.dataset.id),
   lkind:t=>{syncLF();LF.kind=t.dataset.v;drawLoanForm()},
