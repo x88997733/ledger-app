@@ -484,7 +484,17 @@ function rowHtml(it){
 function applyDef(k){if(!F||F.mode!=='add'||F.t!=='e')return;const d=(S.settings.catDef||{})[k];if(!d)return;if(S.settings.accounts.some(a=>a.n===d.ac))F.ac=d.ac;F.p=d.p||'';F.pnew=false}
 let DD=null;
 function ddRecs(){const k=DD.k,kind=DD.kind;return recs(S.month).filter(isExp).filter(r=>kind==='p'?(r.p||'未分類')===k:kind==='ac'?r.ac===k:(r.c||'未分類')===k).sort((a,b)=>(b.d+(b.tm||'')).localeCompare(a.d+(a.tm||'')))}
-function drawDD(){const rs=ddRecs(),tot=rs.reduce((s,r)=>s-r.a,0);
+function drawAccRecs(){
+  const name=DD.k,a=S.settings.accounts.find(x=>x.n===name),bal=(sumByAccount(S.months)[name]||0)+((a&&a.init)||0);
+  const ms=Object.keys(S.months).sort().reverse(),n=DD.n||3,show=ms.slice(0,n);
+  const blocks=show.map(m=>{const its=items(m).filter(it=>it.kind==='x'?(it.from===name||it.to===name):it.r.ac===name);return its.length?`<div class="day"><span>${m.replace('-','年')}月</span><span class="num">${its.length} 筆</span></div><div class="rows">${its.map(rowHtml).join('')}</div>`:''}).join('');
+  openSheet(`<div class="shd"><h3>${esc(name)}</h3><button class="ibtn" data-act="ddclose" aria-label="關閉">${icon('x')}</button></div>
+  <div class="lr" style="margin-bottom:8px"><span class="sm muted">目前餘額</span><b class="num ${bal<0?'exp':'inc'}">${bal<0?'−':''}$${fmt(Math.abs(bal))}</b></div>
+  ${blocks||'<div class="muted" style="text-align:center;padding:16px">最近幾個月沒有紀錄</div>'}
+  ${ms.length>n?`<button class="btn" style="width:100%;margin-top:10px" data-act="accmore">顯示更早的月份</button>`:''}
+  <button class="btn" style="width:100%;margin-top:10px" data-act="accedit" data-n="${esc(name)}">編輯項目（名稱、分組、結帳日、餘額）</button>`);
+}
+function drawDD(){if(DD.kind==='acct')return drawAccRecs();const rs=ddRecs(),tot=rs.reduce((s,r)=>s-r.a,0);
   openSheet(`<div class="lr"><h2 style="margin:0">${esc(DD.k)}　<span class="num">${fmt(tot)}</span></h2><button class="btn s" data-act="ddclose">關閉</button></div><div class="sm muted" style="margin:4px 0 8px">${S.month.replace('-','年')}月 · ${rs.length} 筆 · 點一筆可修改分類／專案</div>${rs.length?`<div class="rows">${rs.map(r=>rowHtml({kind:'r',r,id:r.id,d:r.d})).join('')}</div>`:'<div class="muted" style="text-align:center;padding:16px">沒有紀錄了</div>'}`)}
 function listBlock(its){
   const days=[];const map={};
@@ -1518,7 +1528,9 @@ const ACTS={
   fdel:t=>{if(t.dataset.sure){deleteRec();return}t.dataset.sure='1';t.textContent='再按一次確認刪除'},
   settings:()=>openSettings(),
   logout:()=>{sb&&sb.auth.signOut().then(()=>location.reload())},
-  acc:t=>openAcc(t.dataset.n,t.dataset.g),
+  acc:t=>{const a=S.settings.accounts.find(x=>x.n===t.dataset.n);if(a&&a.k!=='stock'){DD={kind:'acct',k:a.n,n:3};drawDD()}else openAcc(t.dataset.n,t.dataset.g)},
+  accmore:()=>{const y=document.querySelector('.sheet').scrollTop;DD.n=(DD.n||3)+3;drawDD();document.querySelector('.sheet').scrollTop=y},
+  accedit:t=>{DD=null;openAcc(t.dataset.n)},
   gadd:()=>{const i=$('#g-new'),n=i.value.trim();if(!n)return;const gs=S.settings.groups=S.settings.groups||[];if(gs.includes(n)||n==='不再使用'){toast('已經有這個分組');return}gs.push(n);commitSettings();openSettings();render()},
   gdel:t=>{const n=t.dataset.g;if(S.settings.accounts.some(a=>grpOf(a)===n)){toast('分組裡還有項目，請先移走');return}S.settings.groups=S.settings.groups.filter(x=>x!==n);commitSettings();openSettings();render()},
   accsave:()=>saveAcc(),
