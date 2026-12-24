@@ -1181,12 +1181,39 @@ function loanAutoBook(l){
     (l.pays=l.pays||[]).push({id:uid(),d:x.due,a:x.a,k:x.k,rid,pre:true});c++}
   touched.forEach(commitMonth);return c;
 }
-function syncLoanPays(l){
-  const amts={};loanSched(l).forEach(x=>amts[x.k]=x.a);
+function loanRecFields(l,k,a){
+  const out=l.kind==='out';
+  return{t:out?'i':'e',a:out?a:-a,c:out?'收入':(l.cat||'貸款'),s:out?'收款':(l.sub||''),ac:l.account,
+    n:out?`${l.person||l.name} 還款`:`${l.name}${k?' 第'+k+'期':''}`,p:l.p||'',lid:l.id};
+}
+function syncLoanPays(l,old){
+  const sched={},oldSched={};loanSched(l).forEach(x=>sched[x.k]=x);
+  if(old)loanSched(old).forEach(x=>oldSched[x.k]=x);
   const touched=new Set();let upd=0;
-  for(const p of l.pays||[]){if(!p.k||!(p.k in amts))continue;const a=amts[p.k];
-    if(p.a!==a){p.a=a;upd++}
-    if(p.rid)for(const m in S.months){const r=S.months[m].find(r=>r.id===p.rid);if(r){const v=l.kind==='out'?a:-a;if(r.a!==v){r.a=v;touched.add(m)}break}}
+  for(const p of l.pays||[]){
+    const x=p.k?sched[p.k]:null,ox=p.k?oldSched[p.k]:null;
+    let changed=false;
+    if(x&&p.a!==x.a){p.a=x.a;changed=true}
+    // 日期：只同步還等於舊到期日的（個別改過日期的不覆蓋）
+    let newDate=null;
+    if(x&&ox&&x.due!==ox.due&&p.d===ox.due){p.d=x.due;newDate=x.due;changed=true}
+    if(p.rid)for(const m in S.months){
+      const r=S.months[m].find(r=>r.id===p.rid);if(!r)continue;
+      const want=loanRecFields(l,p.k,p.a),was=old?loanRecFields(old,p.k,ox?ox.a:p.a):null;
+      for(const f of['t','c','s','ac','n','p']){
+        if(r[f]!==want[f]&&(!was||r[f]===was[f])){r[f]=want[f];changed=true}
+      }
+      if(x&&r.a!==want.a){r.a=want.a;changed=true}
+      if(!r.lid){r.lid=l.id;changed=true}
+      if(newDate&&r.d!==newDate){
+        r.d=newDate;changed=true;
+        const nm=monthOf(newDate);
+        if(nm!==m){S.months[m]=S.months[m].filter(y=>y.id!==r.id);(S.months[nm]||(S.months[nm]=[])).push(r);touched.add(nm)}
+      }
+      if(changed)touched.add(m);
+      break;
+    }
+    if(changed)upd++;
   }
   touched.forEach(commitMonth);return upd;
 }
@@ -1199,7 +1226,7 @@ function openLoanForm(id){
   drawLoanForm();
 }
 function syncLF(){const g=i=>{const e=document.getElementById(i);return e?e.value:undefined};
-  const m={name:'lf-name',person:'lf-person',principal:'lf-pr',periods:'lf-pe',per:'lf-per',dueDay:'lf-dd',startMonth:'lf-sm',account:'lf-ac',cat:'lf-cat',sub:'lf-sub'};
+  const m={name:'lf-name',person:'lf-person',principal:'lf-pr',periods:'lf-pe',per:'lf-per',dueDay:'lf-dd',startMonth:'lf-sm',account:'lf-ac',cat:'lf-cat',sub:'lf-sub',p:'lf-p'};
   for(const k in m){const v=g(m[k]);if(v!==undefined)LF[k]=v}}
 function drawLoanForm(){
   const k=LF.kind,st=S.settings,cats=Object.keys(st.cats.e);
@@ -1210,9 +1237,10 @@ function drawLoanForm(){
   ${k!=='inst'?`<label class="field"><span>對象（選填）</span><input type="text" id="lf-person" value="${esc(LF.person||'')}"></label>`:''}
   <div class="grid2"><label class="field"><span>${k==='inst'?'分期總金額':'本金'}</span><input type="text" id="lf-pr" inputmode="numeric" value="${esc(LF.principal)}"></label>
   <label class="field"><span>${k==='out'?'對方還款入帳帳戶':k==='in'?'從哪個帳戶還款':'分期的信用卡'}</span><select id="lf-ac">${optsAcc(LF.account)}</select></label></div>
-  <div class="card" style="background:var(--bg);box-shadow:none"><b class="sm" style="font-weight:500">固定每期還款（選填）</b><div class="grid2" style="margin-top:8px"><label class="field"><span>總期數</span><input type="text" id="lf-pe" inputmode="numeric" value="${esc(LF.periods)}"></label><label class="field"><span>每期金額</span><input type="text" id="lf-per" inputmode="numeric" value="${esc(LF.per)}"></label><label class="field"><span>每月幾號</span><input type="text" id="lf-dd" inputmode="numeric" value="${esc(LF.dueDay)}"></label><label class="field"><span>第 1 期月份</span><input type="month" id="lf-sm" value="${esc(LF.startMonth)}"></label></div><div class="sm muted" style="margin-top:6px">改總金額或總期數，每期金額會自動重算（除不盡時最後一期補差額，總和等於總金額）；改每期金額${k==='inst'?'，總金額會跟著變':'則以每期金額為準（例如含利息）'}。儲存後，已登記的各期紀錄金額也會一併更新。不填的話，就是不固定金額，還款時再自己登記。</div></div>
+  <div class="card" style="background:var(--bg);box-shadow:none"><b class="sm" style="font-weight:500">固定每期還款（選填）</b><div class="grid2" style="margin-top:8px"><label class="field"><span>總期數</span><input type="text" id="lf-pe" inputmode="numeric" value="${esc(LF.periods)}"></label><label class="field"><span>每期金額</span><input type="text" id="lf-per" inputmode="numeric" value="${esc(LF.per)}"></label><label class="field"><span>每月幾號</span><input type="text" id="lf-dd" inputmode="numeric" value="${esc(LF.dueDay)}"></label><label class="field"><span>第 1 期月份</span><input type="month" id="lf-sm" value="${esc(LF.startMonth)}"></label></div><div class="sm muted" style="margin-top:6px">改總金額或總期數，每期金額會自動重算（除不盡時最後一期補差額，總和等於總金額）；改每期金額${k==='inst'?'，總金額會跟著變':'則以每期金額為準（例如含利息）'}。儲存後，已登記的各期紀錄也會一併更新：金額、帳戶（信用卡）、分類、子分類、專案、名稱與到期日都跟著計畫走；個別改過的那筆欄位不會被覆蓋。不填的話，就是不固定金額，還款時再自己登記。</div></div>
   ${k!=='out'&&!LF.id?`<label class="sm" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="lf-auto" checked><span>有填期數與每期金額時，自動把每一期記到對應月份的帳（含未來月份）</span></label>`:''}
   ${k!=='out'?`<div class="grid2"><label class="field"><span>記帳分類</span><select id="lf-cat">${cats.map(c=>`<option ${c===LF.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label><label class="field"><span>子分類（選填）</span><input type="text" id="lf-sub" value="${esc(LF.sub||(k==='inst'?'分期':'還款'))}"></label></div>`:''}
+  <label class="field"><span>專案</span><select id="lf-p">${projOpts(LF.p||'')}</select></label>
   <button class="btn p" data-act="lsave">儲存</button>`);
 }
 function saveLoan(){try{saveLoan0()}catch(e){toast('儲存失敗：'+e.message)}}
@@ -1226,11 +1254,11 @@ function saveLoan0(){
   const sched=pe>0&&per>0&&dd>0&&dd<=31&&LF.startMonth?{periods:pe,per,dueDay:dd,startMonth:LF.startMonth,...(adjLast?{adjLast:true}:{})}:null;
   if(!(pr>0)){toast('請輸入金額');return}
   const l={id:LF.id||uid(),kind:LF.kind,name:LF.name.trim(),person:(LF.person||'').trim(),principal:pr,sched,account:LF.account,cat:LF.cat||'貸款',sub:LF.sub||'',p:LF.p||'',pays:LF.pays||[]};
-  st.loans=st.loans||[];const i=st.loans.findIndex(x=>x.id===l.id);if(i>=0)st.loans[i]=l;else st.loans.push(l);
+  st.loans=st.loans||[];const i=st.loans.findIndex(x=>x.id===l.id),prev=i>=0?JSON.parse(JSON.stringify(st.loans[i])):null;
+  if(i>=0)st.loans[i]=l;else st.loans.push(l);
   const au=document.getElementById('lf-auto'),isNew=!LF.id;let n=0,upd=0;
   if(isNew&&au&&au.checked&&l.sched&&l.kind!=='out')n=loanAutoBook(l);
-  const o=LF._orig,amtChanged=!o||o.principal!==pr||o.periods!==(sched?sched.periods:0)||o.per!==(sched?sched.per:0);
-  if(!isNew&&sched&&amtChanged)upd=syncLoanPays(l);
+  if(!isNew)upd=syncLoanPays(l,prev);
   st.lastAcc=l.account;commitSettings();closeSheet();render();toast(n?'已儲存，並自動記了 '+n+' 期':upd?'已儲存，已同步更新 '+upd+' 筆已登記紀錄':'已儲存');
 }
 function openLoan(id){
@@ -1355,7 +1383,7 @@ function saveRec(again){
     put({id:ids[0],t:'xo',a:-a,c:'轉帳',s:'轉帳',ac:F.ac,d:F.d,tm,n:F.n,p:F.p||'',o:'',g});
     put({id:ids[1],t:'xi',a:a,c:'轉帳',s:'轉帳',ac:F.to,d:F.d,tm,n:F.n,p:F.p||'',o:'',g,...(F.bill?{bill:F.bill}:{})});
   }else if(F.t==='raw'){put({...F.orig,a,ac:F.ac,d:F.d,tm,n:F.n,p:F.p||''})}
-  else put({id:F.id||uid(),t:F.t,a:F.t==='e'?-a:a,c:F.c,s:F.s,ac:F.ac,d:F.d,tm,n:F.n,p:F.p||'',o:F.o||''});
+  else put({id:F.id||uid(),t:F.t,a:F.t==='e'?-a:a,c:F.c,s:F.s,ac:F.ac,d:F.d,tm,n:F.n,p:F.p||'',o:F.o||'',...(F.orig&&F.orig.lid?{lid:F.orig.lid}:{})});
   if(F.c&&F.s){const k=F.t==='i'?'i':'e',l=st.cats[k][F.c]||(st.cats[k][F.c]=[]);if(!l.includes(F.s))l.push(F.s)}
   if(F.t==='x'&&F.bill)st.payFrom=F.ac;
   if(F.t==='e'&&F.c){const D=st.catDef=st.catDef||{},v={ac:F.ac,p:F.p||''};D[F.c]=v;if(F.s)D[F.c+'/'+F.s]=v}
